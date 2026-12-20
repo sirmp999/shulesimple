@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wanafunzi - SHULE ERP</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background-color: #f4f6f9; }
+    .sidebar { min-height: 100vh; background-color: #1e293b; color: #fff; }
+    .sidebar a { color: #cbd5e1; text-decoration: none; padding: 11px 18px; display: block; border-radius: 6px; margin: 4px 10px; }
+    .sidebar a:hover, .sidebar a.active { background-color: #3b82f6; color: #fff; }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav id="sidebar-container" class="col-md-3 col-lg-2 d-md-block sidebar py-3"></nav>
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="fw-bold mb-0">Usimamizi wa Wanafunzi</h4>
+        <button id="btn-add-student" class="btn btn-primary d-none" data-bs-toggle="modal" data-bs-target="#studentModal"><i class="bi bi-plus-lg"></i> Sajili Mwanafunzi</button>
+      </div>
+      <div class="card border-0 shadow-sm p-3">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light"><tr><th>Namba</th><th>Jina Kamili</th><th>Jinsia</th><th>Darasa</th><th>Ada ya Mwaka</th><th>Mzazi & Simu</th></tr></thead>
+            <tbody id="students-list"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="studentModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Sajili Mwanafunzi</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <form id="student-form"><div class="modal-body">
+      <div class="mb-2"><label>Namba ya Usajili</label><input type="text" id="admission_no" class="form-control" required></div>
+      <div class="mb-2"><label>Jina Kamili</label><input type="text" id="full_name" class="form-control" required></div>
+      <div class="row">
+        <div class="col-6 mb-2"><label>Jinsia</label><select id="gender" class="form-select"><option>Mvulana</option><option>Msichana</option></select></div>
+        <div class="col-6 mb-2"><label>Darasa</label><select id="class_id" class="form-select" required></select></div>
+      </div>
+      <div class="mb-2"><label>Kiasi cha Ada ya Mwaka (TZS)</label><input type="number" id="annual_fee" class="form-control" value="500000" required></div>
+      <div class="mb-2"><label>Jina la Mzazi</label><input type="text" id="parent_name" class="form-control" required></div>
+      <div class="mb-2"><label>Simu ya Mzazi</label><input type="tel" id="parent_phone" class="form-control" required></div>
+    </div><div class="modal-footer"><button type="submit" class="btn btn-primary">Hifadhi</button></div></form>
+  </div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const profile = await initSystem(['Admin', 'Mtaaluma', 'Mwalimu', 'Mhasibu']);
+    if (!profile) return;
+    if (['Admin', 'Mtaaluma'].includes(profile.role)) document.getElementById('btn-add-student').classList.remove('d-none');
+
+    const { data: classes } = await supabaseClient.from('classes').select('*').order('id');
+    (classes || []).forEach(c => document.getElementById('class_id').innerHTML += `<option value="${c.id}">${c.name}</option>`);
+    loadStudents();
+  });
+
+  async function loadStudents() {
+    const { data } = await supabaseClient.from('students').select('*, classes(name)').order('created_at', { ascending: false });
+    document.getElementById('students-list').innerHTML = (data || []).map(s => `
+      <tr>
+        <td class="fw-bold">${s.admission_no}</td><td>${s.full_name}</td><td>${s.gender}</td>
+        <td><span class="badge bg-primary">${s.classes?.name || '-'}</span></td>
+        <td>TZS ${Number(s.annual_fee).toLocaleString()}</td><td>${s.parent_name} (${s.parent_phone})</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="text-center">Hakuna wanafunzi.</td></tr>';
+  }
+
+  document.getElementById('student-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await supabaseClient.from('students').insert([{
+      admission_no: document.getElementById('admission_no').value,
+      full_name: document.getElementById('full_name').value,
+      gender: document.getElementById('gender').value,
+      class_id: document.getElementById('class_id').value,
+      annual_fee: document.getElementById('annual_fee').value,
+      parent_name: document.getElementById('parent_name').value,
+      parent_phone: document.getElementById('parent_phone').value
+    }]);
+    if (error) alert(error.message);
+    else { bootstrap.Modal.getInstance(document.getElementById('studentModal')).hide(); e.target.reset(); loadStudents(); }
+  });
+</script>
+</body>
+</html>

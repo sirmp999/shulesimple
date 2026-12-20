@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - SHULE ERP</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background-color: #f4f6f9; }
+    .sidebar { min-height: 100vh; background-color: #1e293b; color: #fff; }
+    .sidebar a { color: #cbd5e1; text-decoration: none; padding: 11px 18px; display: block; border-radius: 6px; margin: 4px 10px; }
+    .sidebar a:hover, .sidebar a.active { background-color: #3b82f6; color: #fff; }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav id="sidebar-container" class="col-md-3 col-lg-2 d-md-block sidebar py-3"></nav>
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+      <h4 class="fw-bold mb-4 border-bottom pb-2">Muhtasari wa Shule (Chekechea • Msingi • Sekondari)</h4>
+      <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><small class="text-muted">Jumla ya Wanafunzi</small><h3 class="fw-bold text-primary mb-0" id="stat-students">0</h3></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><small class="text-muted">Wafanyakazi</small><h3 class="fw-bold text-success mb-0" id="stat-staff">0</h3></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><small class="text-muted">Makusanyo ya Ada</small><h3 class="fw-bold text-warning mb-0" id="stat-fees">TZS 0</h3></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><small class="text-muted">Waliohudhuria Leo</small><h3 class="fw-bold text-info mb-0" id="stat-attendance">0</h3></div></div>
+      </div>
+      <div class="card border-0 shadow-sm p-4">
+        <h5 class="fw-bold mb-3">Matangazo ya Hivi Karibuni</h5>
+        <div id="recent-notices" class="text-muted">Inapakia matangazo...</div>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const profile = await initSystem();
+    if (!profile) return;
+
+    const { count: stCount } = await supabaseClient.from('students').select('*', { count: 'exact', head: true });
+    document.getElementById('stat-students').textContent = stCount || 0;
+
+    const { count: sfCount } = await supabaseClient.from('user_profiles').select('*', { count: 'exact', head: true });
+    document.getElementById('stat-staff').textContent = sfCount || 0;
+
+    const { data: fees } = await supabaseClient.from('fee_payments').select('amount_paid');
+    const totalFees = (fees || []).reduce((sum, f) => sum + Number(f.amount_paid), 0);
+    document.getElementById('stat-fees').textContent = 'TZS ' + totalFees.toLocaleString();
+
+    const today = new Date().toISOString().split('T')[0];
+    const { count: attCount } = await supabaseClient.from('attendance').select('*', { count: 'exact', head: true }).eq('attendance_date', today).eq('status', 'Yupo');
+    document.getElementById('stat-attendance').textContent = attCount || 0;
+
+    const { data: notices } = await supabaseClient.from('notices').select('*').order('created_at', { ascending: false }).limit(3);
+    const nBox = document.getElementById('recent-notices');
+    nBox.innerHTML = (notices && notices.length) ? notices.map(n => `<div class="border-bottom pb-2 mb-2"><strong>${n.title}</strong><p class="mb-0 small">${n.content}</p></div>`).join('') : 'Hakuna tangazo jipya.';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mahudhurio - SHULE ERP</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background-color: #f4f6f9; }
+    .sidebar { min-height: 100vh; background-color: #1e293b; color: #fff; }
+    .sidebar a { color: #cbd5e1; text-decoration: none; padding: 11px 18px; display: block; border-radius: 6px; margin: 4px 10px; }
+    .sidebar a:hover, .sidebar a.active { background-color: #3b82f6; color: #fff; }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav id="sidebar-container" class="col-md-3 col-lg-2 d-md-block sidebar py-3"></nav>
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+      <h4 class="fw-bold mb-3">Mahudhurio ya Leo (<span id="today-date"></span>)</h4>
+      <div class="card border-0 shadow-sm p-3">
+        <table class="table align-middle">
+          <thead class="table-light"><tr><th>Namba</th><th>Jina la Mwanafunzi</th><th>Darasa</th><th>Hali ya Leo</th></tr></thead>
+          <tbody id="att-list"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script>
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('today-date').textContent = today;
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const profile = await initSystem(['Admin', 'Mtaaluma', 'Mwalimu']);
+    if (!profile) return;
+
+    const { data: students } = await supabaseClient.from('students').select('*, classes(name)').order('full_name');
+    const { data: todayAtt } = await supabaseClient.from('attendance').select('*').eq('attendance_date', today);
+    const attMap = {};
+    (todayAtt || []).forEach(a => attMap[a.student_id] = a.status);
+
+    document.getElementById('att-list').innerHTML = (students || []).map(s => {
+      const st = attMap[s.id] || 'Haijawekwa';
+      return `<tr>
+        <td>${s.admission_no}</td><td>${s.full_name}</td><td>${s.classes?.name || '-'}</td>
+        <td>
+          <button onclick="markAtt('${s.id}', 'Yupo')" class="btn btn-sm ${st==='Yupo'?'btn-success':'btn-outline-success'}">Yupo</button>
+          <button onclick="markAtt('${s.id}', 'Hayupo')" class="btn btn-sm ${st==='Hayupo'?'btn-danger':'btn-outline-danger'}">Hayupo</button>
+          <button onclick="markAtt('${s.id}', 'Ruhusa')" class="btn btn-sm ${st==='Ruhusa'?'btn-warning':'btn-outline-warning'}">Ruhusa</button>
+        </td>
+      </tr>`;
+    }).join('');
+  });
+
+  async function markAtt(studentId, status) {
+    await supabaseClient.from('attendance').upsert({ student_id: studentId, attendance_date: today, status: status }, { onConflict: 'student_id,attendance_date' });
+    location.reload();
+  }
+</script>
+</body>
+</html>
